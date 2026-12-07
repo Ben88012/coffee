@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>☕ 咖啡沖泡計算器</title>
+<style>
+  :root {
+    --blue: #2f80ed;
+    --orange: #f2994a;
+    --green: #27ae60;
+    --brown: #8b5a2b;
+    --bg: #f0f4f8;
+    --card: #ffffff;
+    --text: #22313f;
+    --muted: #6b7a89;
+    --danger: #eb5757;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "PingFang TC", "Microsoft JhengHei", -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px 48px;
+  }
+  .container { width: 100%; max-width: 780px; }
+  h1 { text-align: center; font-size: 1.5rem; margin: 8px 0 4px; }
+  .subtitle { text-align: center; color: var(--muted); margin: 0 0 18px; font-size: 0.9rem; }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  .card-title {
+    font-size: 1rem; font-weight: 700; margin: 0 0 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+  .dot-brew { background: var(--brown); }
+  .dot-mix  { background: var(--orange); }
+  .dot-step { background: var(--blue); }
+  .dot-free { background: var(--green); }
+
+  .input-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .field { flex: 1; min-width: 130px; }
+  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #d5dde5;
+    border-radius: 8px;
+    font-size: 1rem;
+    background: #fff;
+    color: var(--text);
+  }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--blue); }
+  .unit-in { position: relative; }
+  .unit-in .u {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--muted); font-size: 0.85rem; pointer-events: none;
+  }
+  .unit-in input { padding-right: 40px; }
+
+  .btn {
+    border: none; border-radius: 8px; padding: 10px 18px;
+    font-size: 0.95rem; cursor: pointer; transition: filter .15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn-primary { background: var(--brown); color: #fff; }
+  .btn-ghost {
+    background: transparent; color: var(--muted);
+    border: 1.5px solid #d5dde5; padding: 8px 14px; font-size: 0.85rem;
+  }
+  .btn-ghost:hover { color: var(--blue); border-color: var(--blue); filter: none; }
+  .btn-del {
+    border: none; background: transparent; color: var(--danger);
+    font-size: 1.05rem; cursor: pointer; padding: 4px 8px; line-height: 1;
+  }
+  .btn-del:hover { text-shadow: 0 0 6px rgba(235,87,87,.5); }
+  .btn-add-step { background: var(--blue); color: #fff; align-self: flex-end; }
+  .btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat {
+    flex: 1; min-width: 140px;
+    background: linear-gradient(135deg, #f7fafc, #eef3f8);
+    border-radius: 12px; padding: 14px; text-align: center;
+  }
+  .stat .label { color: var(--muted); font-size: 0.82rem; }
+  .stat .value { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+  .stat .unit  { font-size: 0.95rem; color: var(--muted); font-weight: 400; }
+  .stat .sub   { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
+  .stat.temp .value  { color: var(--orange); }
+  .stat.mix  .value  { color: var(--blue); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 9px 8px; text-align: center; border-bottom: 1px solid #e8edf2; vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.82rem; white-space: nowrap; }
+  .in-t, .in-pct { width: 72px; }
+  .in-note { width: 100%; margin-top: 10px; }
+  .step {
+    border: 1.5px solid #e1e8ef; border-radius: 10px; background: #fbfcfe;
+    padding: 12px; margin-bottom: 10px;
+  }
+  .step-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .step-name { font-weight: 700; font-size: 0.9rem; }
+  .step-mid { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .step-mid .lbl { color: var(--muted); font-size: 0.8rem; }
+  .cum-badge {
+    background: #eef3f8; color: var(--muted); border-radius: 999px;
+    padding: 3px 10px; font-size: 0.8rem; white-space: nowrap; margin-left: auto;
+  }
+  .cum-badge .cumv { margin-left: 4px; }
+  .tf { color: var(--muted); font-size: 0.82rem; margin-left: 6px; white-space: nowrap; }
+  .step-total-row {
+    display: flex; justify-content: flex-end; align-items: center;
+    gap: 10px; flex-wrap: wrap; margin-top: 6px; font-size: 0.9rem;
+  }
+  .step-total-row .ok   { color: var(--green); }
+  .step-total-row .warn { color: #a8632a; }
+  .in-t, .in-pct, .in-note {
+    padding: 7px 8px; border: 1.5px solid #d5dde5; border-radius: 8px;
+    font-size: 0.92rem; background: #fff; color: var(--text);
+  }
+  .in-t:focus, .in-pct:focus, .in-note:focus { outline: none; border-color: var(--blue); }
+  .pct-unit, .mlv, .cumv { color: var(--muted); font-size: 0.82rem; margin-left: 6px; white-space: nowrap; }
+  .tlabel { color: var(--text); font-size: 0.9rem; }
+  .empty { text-align: center; color: var(--muted); padding: 16px; font-size: 0.9rem; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin-top: 10px; }
+  .tip {
+    background: #f6f1ea; border: 1px solid #e5d8c8; border-radius: 8px;
+    color: #7a5c3a; font-size: 0.85rem; padding: 10px 12px; margin-top: 12px;
+  }
+  .msg {
+    margin: 0 0 12px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .msg.show { display: block; }
+  .msg.warn { background: #fdf3e7; color: #a8632a; border: 1px solid #f5d9b8; }
+  .msg.err  { background: #fdecec; color: #b03030; border: 1px solid #f3c1c1; }
+  .msg.ok   { background: #eafaf0; color: #1e8449; border: 1px solid #bfe8d0; }
+  .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; color: #fff; }
+  .tag-cold { background: var(--blue); }
+  .tag-hot  { background: var(--orange); }
+  .tag-mid  { background: #8899a6; }
+
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; justify-content: center; }
+  .tab {
+    border: 1.5px solid #d5dde5; background: #fff; color: var(--muted);
+    padding: 9px 22px; border-radius: 999px; font-size: 0.95rem; cursor: pointer;
+    transition: all .15s;
+  }
+  .tab.active { background: var(--brown); border-color: var(--brown); color: #fff; }
+  .tab:not(.active):hover { border-color: var(--brown); color: var(--brown); }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .dimmed input, .dimmed select { opacity: 0.45; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: #2c3e50; color: #fff; padding: 10px 20px; border-radius: 999px;
+    font-size: 0.9rem; opacity: 0; pointer-events: none; transition: all .25s;
+    box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 999;
+  }
+  .toast.err { background: var(--danger); }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 560px) {
+    .stat .value { font-size: 1.4rem; }
+    .cum-badge { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>☕ 咖啡沖泡計算器</h1>
+  <p class="subtitle">水溫、水量、分段注水，一次算好</p>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="plan">沖煮計畫</button>
+    <button class="tab" data-tab="free">自由調合</button>
+  </div>
+
+  <!-- ================= 沖煮計畫 ================= -->
+  <div class="pane active" id="pane-plan">
+
+    <div class="card">
+      <p class="card-title"><span class="dot dot-brew"></span>沖煮方式</p>
+      <div class="input-row">
+        <div class="field">
+          <label for="selMethod">沖煮方式</label>
+          <select id="selMethod"></select>
+        </div>
+        <div class="field" id="roastField">
+          <label for="selRoast">烘焙度</label>
+          <select id="selRoast">
+            <option value="light">淺焙</option>
+            <option value="medium" selected>中焙</option>
+            <option value="dark">深焙</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inTarget">目標水溫（℃）</label>
+          <div class="unit-in">
+            <input type="number" id="inTarget" min="0" max="100" step="0.5" inputmode="decimal">
+            <span class="u">℃</span>
+          </div>
+        </div>
+      </div>
+      <p class="hint">水溫與粉水比會依沖煮方式＋烘焙度自動帶入，可手動修改；目標水溫介於熱冷水溫之間時，下方即可算出調合比例。</p>
+
+      <div class="input-row" style="margin-top:14px">
+        <div class="field">
+          <label for="inCoffee">咖啡粉（公克）</label>
+          <div class="unit-in">
+            <input type="number" id="inCoffee" min="0" step="0.5" inputmode="decimal">
+            <span class="u">g</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inWater">總水量（毫升）</label>
+          <div class="unit-in">
+            <input type="number" id="inWater" min="0" step="5" inputmode="decimal">
+            <span class="u">ml</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inRatio">粉水比</label>
+          <div class="unit-in">
+            <input type="number" id="inRatio" min="1" max="30" step="0.5" inputmode="decimal">
+            <span class="u">1 : X</span>
+          </div>
+        </div>
+      </div>
+      <p class="hint">修改任意一欄，另一欄會依粉水比自動換算（約 <span id="cupHint">–</span> 杯，以 250 ml 計）。</p>
+    </div>
+
+    <div class="card">
+      <p class="card-title"><span class="dot dot-mix"></span>水溫調合（熱水 ＋ 冷水）</p>
+      <div class="input-row" id="mixInputs">
+        <div class="field">
+          <label for="inHotT">熱水溫度</label>
+          <div class="unit-in">
+            <input type="number" id="inHotT" min="0" max="100" step="0.5" value="96" inputmode="decimal">
+            <span class="u">℃</span>
+          </div>
+        </div>
+        <div class="field">
+          <label for="inColdT">冷水溫度</label>
+          <div class="unit-in">
+            <input type="number" id="inColdT" min="0" max="100" step="0.5" value="20" inputmode="decimal">
+            <span class="u">℃</span>
+          </div>
+        </div>
+      </div>
+      <p class="hint" id="mixHint"></p>
+      <div id="msg" class="msg"></div>
+      <div class="summary" id="mixSummary"></div>
+    </div>
+
+    <div class="card">
+      <p class="card-title"><span class="dot dot-step"></span>分段注水</p>
+      <div id="stepsList"></div>
+      <div class="empty" id="stepsEmpty" style="display:none">尚未設定步驟，按「增加步驟」開始。</div>
+      <div class="step-total-row">
+        <span>水量合計 <b id="stepTotal"></b></span>
+        <span id="stepTotalNote"></span>
+      </div>
+      <div class="btnrow">
+        <button class="btn btn-add-step" id="btnAddStep">＋ 增加步驟</button>
+      </div>
+      <div class="tip" id="methodTip"></div>
+      <div class="btnrow">
+        <button class="btn btn-primary" id="btnCopy">📋 複製沖煮卡</button>
+        <button class="btn btn-ghost" id="btnReset">重設為建議值</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 自由調合 ================= -->
+  <div class="pane" id="pane-free">
+    <div class="card">
+      <p class="card-title"><span class="dot dot-free"></span>自由調合（多筆加水）</p>
+      <p class="hint" style="margin-top:0">按「增加」輸入每一筆水量與溫度，即時計算調合後的總水量與溫度。適合一次調一大壺（公升）。</p>
+      <div class="input-row">
+        <div class="field">
+          <label for="fVol">水量（公升）</label>
+          <input type="number" id="fVol" min="0" step="0.1" placeholder="例如 2.5" inputmode="decimal">
+        </div>
+        <div class="field">
+          <label for="fTemp">水溫（℃）</label>
+          <input type="number" id="fTemp" min="0" max="100" step="0.1" placeholder="例如 45" inputmode="decimal">
+        </div>
+        <button class="btn btn-primary" id="btnFAdd" style="align-self:flex-end">＋ 增加</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn btn-ghost" id="btnFClear">清空全部</button>
+        <button class="btn btn-ghost" id="btnFToPlan">把調合溫度帶到沖煮計畫 →</button>
+      </div>
+      <p class="hint">水溫 0～100；按 Enter 也可快速增加。</p>
+    </div>
+
+    <div class="card">
+      <div class="summary">
+        <div class="stat">
+          <div class="label">總水量</div>
+          <div class="value"><span id="fTotalVol">0</span> <span class="unit">公升</span></div>
+          <div class="sub" id="fTotalMl"></div>
+        </div>
+        <div class="stat temp">
+          <div class="label">調合後溫度</div>
+          <div class="value" id="fFinalTemp">–</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>#</th><th>類型</th><th>水量（公升）</th><th>水溫（℃）</th><th></th></tr>
+        </thead>
+        <tbody id="fRows"></tbody>
+      </table>
+      <div class="empty" id="fEmpty">目前尚未加入任何水，請在上方輸入後按「增加」。</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const num = el => parseFloat(el.value);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (n, d = 1) => isFinite(n)
+  ? n.toLocaleString('zh-TW', { maximumFractionDigits: d })
+  : '–';
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmtTime = s => {
+  s = Math.max(0, Math.round(s || 0));
+  const m = Math.floor(s / 60), r = s % 60;
+  return m + ':' + String(r).padStart(2, '0');
+};
+
+const STORAGE_KEY = 'coffee_brew_calc_v1';
+const RATIO_MIN = 1;
+const RATIO_MAX = 30;
+
+/* ---------------- 資料 ---------------- */
+const METHODS = [
+  { id: 'v60', name: '手沖（V60 等）', temp: 93, ratio: 15, roastAdjust: true,
+    steps: [
+      { t: 0,   pct: 20, note: '悶蒸：注水剛蓋過咖啡粉，輕晃一圈' },
+      { t: 45,  pct: 40, note: '一階注水：由中心向外畫圈、均勻慢注' },
+      { t: 90,  pct: 40, note: '二階注水：維持水位，等待滴完' },
+    ],
+    tip: '滴完時間約 2:30～4:30；流速太快調細研磨，太慢調粗。' },
+  { id: 'fpress', name: '法壓壺', temp: 95, ratio: 15, roastAdjust: true,
+    steps: [
+      { t: 0,   pct: 50, note: '先注一半水浸潤，不要攪拌' },
+      { t: 180, pct: 50, note: '補足剩餘水，輕壓浮渣後靜置' },
+      { t: 240, pct: 0,  note: '按下壓蓋，開始倒出' },
+    ],
+    tip: '按下前把表面浮沫刮掉，可減少沉澱；總時間約 4～5 分鐘。' },
+  { id: 'moka', name: '摩卡壺', temp: 92, ratio: 10, roastAdjust: true,
+    steps: [
+      { t: 0,   pct: 100, note: '下座注水（勿超過安全閥）、裝粉、上火' },
+      { t: 300, pct: 0,   note: '出現嗶嗶聲轉最小火，離火並晃動' },
+    ],
+    tip: '水溫欄是下座「起始水溫」；用約 90℃ 預熱水可縮短加熱時間、降低焦苦。' },
+  { id: 'siphon', name: '塞風', temp: 95, ratio: 14, roastAdjust: true,
+    steps: [
+      { t: 30,  pct: 50, note: '一階注水' },
+      { t: 90,  pct: 50, note: '二階注水，輕輕攪拌 2～3 次' },
+      { t: 150, pct: 0,  note: '移開下壺開始回流' },
+    ],
+    tip: '總沖煮約 2～3 分鐘；回流失速可補一點火。' },
+  { id: 'aeropress', name: 'AeroPress', temp: 85, ratio: 12, roastAdjust: true,
+    steps: [
+      { t: 0,   pct: 100, note: '一次注滿，攪拌 3 次' },
+      { t: 60,  pct: 0,   note: '裝濾片壓出（15～30 秒）' },
+    ],
+    tip: '倒轉法可浸更久；水量自由度高，喜歡淡一點可只注 70% 再壓。' },
+  { id: 'coldbrew', name: '冷萃（冷浸）', temp: 15, ratio: 8, roastAdjust: false,
+    steps: [
+      { tLabel: '立即',   pct: 100, note: '中粗研磨，加全部冷水、攪拌均勻、蓋上' },
+      { tLabel: '12～24 小時後', pct: 0, note: '過濾（濾紙或細濾網）、冰鎮' },
+      { tLabel: '飲用前', pct: 0,   note: '可依喜好加 1～2 倍冰水稀釋' },
+    ],
+    tip: '用冷水直接沖泡，不需要熱水調溫；成品濃縮液可加冰水 1:1 享用。' },
+  { id: 'espresso', name: '義式（參考）', temp: 93, ratio: 2, roastAdjust: true,
+    steps: [
+      { t: 0,   pct: 100, note: '萃取 25～30 秒（水量＝液體產出量）' },
+    ],
+    tip: '粉水比約 1:2，例如 18 g 粉 → 36 g 液體；依機器調整，水溫欄為機器出水參考溫度。' },
+];
+
+const ROASTS = [
+  { id: 'light',  name: '淺焙', off: 3 },
+  { id: 'medium', name: '中焙', off: 0 },
+  { id: 'dark',   name: '深焙', off: -5 },
+];
+
+/* ---------------- 狀態與持久化 ---------------- */
+const state = {
+  method: 'v60', roast: 'medium',
+  ratio: 15, water: 300, coffee: 20,
+  target: 93, hotT: 96, coldT: 20,
+  anchor: 'water',
+  steps: [],
+};
+let fEntries = [];
+
+const method = () => METHODS.find(m => m.id === state.method) || METHODS[0];
+const roast  = () => ROASTS.find(r => r.id === state.roast) || ROASTS[1];
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ state, fEntries }));
+  } catch { /* 無痕模式或空間不足時靜默略過 */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (saved && saved.state && typeof saved.state === 'object') {
+      const s = saved.state;
+      if (METHODS.some(m => m.id === s.method)) state.method = s.method;
+      if (ROASTS.some(r => r.id === s.roast))   state.roast  = s.roast;
+      if (isFinite(s.ratio))  state.ratio  = clamp(s.ratio, RATIO_MIN, RATIO_MAX);
+      if (isFinite(s.water))  state.water  = Math.max(0, s.water);
+      if (isFinite(s.coffee)) state.coffee = Math.max(0, s.coffee);
+      if (isFinite(s.target)) state.target = clamp(s.target, 0, 100);
+      if (isFinite(s.hotT))   state.hotT   = clamp(s.hotT, 0, 100);
+      if (isFinite(s.coldT))  state.coldT  = clamp(s.coldT, 0, 100);
+      if (s.anchor === 'coffee' || s.anchor === 'water') state.anchor = s.anchor;
+      if (Array.isArray(s.steps)) state.steps = s.steps;
+    }
+    if (saved && Array.isArray(saved.fEntries)) {
+      fEntries = saved.fEntries.filter(e => isFinite(e.vol) && e.vol > 0 && isFinite(e.temp));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------- 分頁與提示 ---------------- */
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  $('pane-' + b.dataset.tab).classList.add('active');
+}));
+
+let toastTimer;
+function toast(text, isErr = false) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.toggle('err', isErr);
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+/* ---------------- 初始化下拉 ---------------- */
+const selMethod = $('selMethod');
+selMethod.innerHTML = METHODS.map(m =>
+  `<option value="${m.id}">${m.name}</option>`).join('');
+
+/* ---------------- 目標水溫 / 粉水比 ---------------- */
+function recomputeTarget() {
+  const m = method();
+  const off = m.roastAdjust ? roast().off : 0;
+  state.target = clamp(m.temp + off, 0, 100);
+  $('inTarget').value = state.target;
+}
+
+function applyRatio(excludeId = null) {
+  if (!isFinite(state.ratio) || state.ratio <= 0) return;
+  if (state.anchor === 'water') state.coffee = state.water / state.ratio;
+  else state.water = state.coffee * state.ratio;
+  syncBrewInputs(excludeId);
+  recompute();
+  saveState();
+}
+
+function syncBrewInputs(excludeId = null) {
+  if (excludeId !== 'inCoffee' && isFinite(state.coffee)) $('inCoffee').value = +state.coffee.toFixed(1);
+  if (excludeId !== 'inWater'  && isFinite(state.water))  $('inWater').value  = +state.water.toFixed(0);
+  if (excludeId !== 'inRatio'  && isFinite(state.ratio))  $('inRatio').value  = +state.ratio.toFixed(1);
+}
+
+['inCoffee', 'inWater', 'inRatio'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    const v = num($(id));
+    if (!isFinite(v)) return;
+    if (id === 'inRatio') {
+      state.ratio = clamp(v, RATIO_MIN, RATIO_MAX);
+    } else if (id === 'inCoffee') {
+      state.coffee = Math.max(0, v);
+      state.anchor = 'coffee';
+    } else {
+      state.water = Math.max(0, v);
+      state.anchor = 'water';
+    }
+    applyRatio(id);
+  });
+  $(id).addEventListener('blur', () => syncBrewInputs());
+});
+
+$('inTarget').addEventListener('input', () => {
+  const v = num($('inTarget'));
+  if (isFinite(v)) { state.target = clamp(v, 0, 100); recompute(); saveState(); }
+});
+$('inHotT').addEventListener('input', () => {
+  const v = num($('inHotT'));
+  if (isFinite(v)) { state.hotT = clamp(v, 0, 100); recompute(); saveState(); }
+});
+$('inColdT').addEventListener('input', () => {
+  const v = num($('inColdT'));
+  if (isFinite(v)) { state.coldT = clamp(v, 0, 100); recompute(); saveState(); }
+});
+
+function syncMethodUI() {
+  const m = method();
+  $('selRoast').disabled = !m.roastAdjust;
+  $('roastField').style.opacity = m.roastAdjust ? '' : '0.45';
+  $('methodTip').textContent = m.tip;
+}
+
+selMethod.addEventListener('change', () => {
+  state.method = selMethod.value;
+  const m = method();
+  state.ratio = m.ratio;
+  state.steps = m.steps.map(s => ({ ...s }));
+  syncMethodUI();
+  recomputeTarget();
+  applyRatio();
+  buildSteps();
+});
+
+$('selRoast').addEventListener('change', () => {
+  state.roast = $('selRoast').value;
+  recomputeTarget();
+  recompute();
+  saveState();
+});
+
+/* ---------------- 主計算 ---------------- */
+function computeMix() {
+  const V = state.water, Tt = state.target, Th = state.hotT, Tc = state.coldT;
+  if (!isFinite(V) || V <= 0 || !isFinite(Tt) || !isFinite(Th) || !isFinite(Tc)) return null;
+  const d = Th - Tc;
+  if (Math.abs(d) < 1e-6) return { err: '熱水與冷水溫度相同，無法計算調合比例。' };
+  let vHot = V * (Tt - Tc) / d;
+  const EPS = 1e-6 * V;
+  if (vHot < -EPS || vHot > V + EPS)
+    return { err: `目標 ${fmt(Tt)}℃ 不在熱水 ${fmt(Th)}℃ 與冷水 ${fmt(Tc)}℃ 之間，無法調出。請調整熱水或冷水溫度（例如放冰讓冷水更低）。` };
+  vHot = clamp(vHot, 0, V);
+  return { vHot, vCold: V - vHot };
+}
+
+function recompute() {
+  const water = isFinite(state.water) ? state.water : 0;
+  const cups  = water > 0 ? water / 250 : null;
+  const m = method();
+
+  $('mixHint').textContent = m.id === 'coldbrew'
+    ? '冷萃使用冷水直接沖泡，不需要熱水調溫。'
+    : '依「目標水溫」自動算出熱水與冷水各需多少（毫升）。';
+
+  const mixCard = $('mixSummary');
+  const dim = $('mixInputs');
+  if (m.id === 'coldbrew') {
+    dim.classList.add('dimmed');
+    $('inHotT').disabled = $('inColdT').disabled = true;
+    $('msg').className = 'msg ok show';
+    $('msg').textContent = '☃️ 冷萃：使用冷水（室溫或冰鎮）即可，目標約 10～25℃，浸泡 12～24 小時。';
+    mixCard.innerHTML =
+      `<div class="stat"><div class="label">冷水量</div>
+        <div class="value">${fmt(water, 0)} <span class="unit">ml</span></div>
+        <div class="sub">約 ${fmt(water / 1000, 2)} 公升</div></div>`;
+  } else {
+    dim.classList.remove('dimmed');
+    $('inHotT').disabled = $('inColdT').disabled = false;
+    const mix = computeMix();
+    if (!mix) {
+      $('msg').className = '';
+      mixCard.innerHTML =
+        `<div class="stat"><div class="label">目標水溫</div>
+          <div class="value" style="color:var(--orange)">${fmt(state.target, 1)} <span class="unit">℃</span></div>
+          <div class="sub">（補齊水溫後自動計算）</div></div>`;
+    } else if (mix.err) {
+      $('msg').className = 'msg err show';
+      $('msg').textContent = '⚠️ ' + mix.err;
+      mixCard.innerHTML = '';
+    } else {
+      const { vHot, vCold } = mix;
+      const allHot = vCold <= 1;
+      const allCold = vHot <= 1;
+      $('msg').className = (allHot || allCold) ? 'msg ok show' : '';
+      $('msg').textContent = allHot
+        ? '✅ 目標溫度與熱水幾乎相同，直接取熱水即可。'
+        : allCold ? '✅ 目標溫度與冷水幾乎相同，直接用冷水即可。' : '';
+      mixCard.innerHTML =
+        `<div class="stat"><div class="label">目標水溫</div>
+           <div class="value" style="color:var(--orange)">${fmt(state.target, 1)} <span class="unit">℃</span></div>
+           <div class="sub">總水量 ${fmt(water, 0)} ml</div></div>
+         <div class="stat mix"><div class="label">🔥 熱水（${fmt(state.hotT, 1)}℃）</div>
+           <div class="value">${fmt(vHot, 0)} <span class="unit">ml</span></div>
+           <div class="sub">約 ${fmt(vHot / 1000, 2)} 公升</div></div>
+         <div class="stat mix"><div class="label">🧊 冷水（${fmt(state.coldT, 1)}℃）</div>
+           <div class="value">${fmt(vCold, 0)} <span class="unit">ml</span></div>
+           <div class="sub">約 ${fmt(vCold / 1000, 2)} 公升</div></div>`;
+    }
+  }
+
+  updateStepDerived();
+  $('cupHint').textContent = cups ? `≈ ${fmt(cups, 1)} 杯` : '–';
+}
+
+/* ---------------- 分段注水 ---------------- */
+const stepsList = $('stepsList');
+
+function buildSteps() {
+  stepsList.innerHTML = state.steps.map((s, i) => {
+    const timeField = (s.tLabel != null)
+      ? `<span class="tlabel">${esc(s.tLabel)}</span>`
+      : `<span class="lbl">時間</span>
+         <input class="in-t" data-i="${i}" type="number" min="0" step="15" value="${Math.round(s.t || 0)}" aria-label="時間（秒）">
+         <span class="tf" data-i="${i}">${fmtTime(s.t)}</span>`;
+    return `<div class="step" data-row="${i}">
+      <div class="step-top">
+        <span class="step-name">步驟 ${i + 1}</span>
+        <button class="btn-del" data-del="${i}" title="刪除此步驟">✕</button>
+      </div>
+      <div class="step-mid">
+        ${timeField}
+        <span class="lbl">水量</span>
+        <input class="in-pct" data-i="${i}" type="number" min="0" max="100" step="5" value="${s.pct}" aria-label="水量百分比">
+        <span class="pct-unit">%</span><span class="mlv" data-i="${i}"></span>
+        <span class="cum-badge">累計 <span class="cumv" data-i="${i}"></span></span>
+      </div>
+      <input class="in-note" data-i="${i}" value="${esc(s.note || '')}" placeholder="說明（例：第一輪浸泡 30 秒）">
+    </div>`;
+  }).join('');
+  $('stepsEmpty').style.display = state.steps.length ? 'none' : '';
+  updateStepDerived();
+}
+
+function updateStepDerived() {
+  let cum = 0;
+  state.steps.forEach((s, i) => {
+    cum += s.pct || 0;
+    const mlv = stepsList.querySelector(`.mlv[data-i="${i}"]`);
+    const cv  = stepsList.querySelector(`.cumv[data-i="${i}"]`);
+    const tf  = stepsList.querySelector(`.tf[data-i="${i}"]`);
+    if (mlv) mlv.textContent = (s.pct || 0) > 0 ? `${fmt(state.water * s.pct / 100, 0)} ml` : '';
+    if (cv)  cv.textContent  = fmt(cum, 0) + '%';
+    if (tf)  tf.textContent  = s.tLabel != null ? '' : fmtTime(s.t);
+  });
+  const total = cum;
+  const el = $('stepTotal');
+  el.textContent = fmt(total, 0) + '%';
+  el.style.color = Math.abs(total - 100) < 0.6 ? 'var(--green)' : '#a8632a';
+  $('stepTotalNote').innerHTML = Math.abs(total - 100) < 0.6
+    ? '<span class="ok">✔ 剛好 100%</span>'
+    : `<span class="warn">合計 ${fmt(total, 0)}%，與總水量差 ${fmt(Math.abs(100 - total), 0)}%（可依喜好調整）</span>`;
+}
+
+stepsList.addEventListener('input', e => {
+  const i = parseInt(e.target.dataset.i, 10);
+  if (isNaN(i) || !state.steps[i]) return;
+  const v = num(e.target);
+  if (e.target.classList.contains('in-t'))    state.steps[i].t = Math.max(0, v || 0);
+  if (e.target.classList.contains('in-pct'))  state.steps[i].pct = clamp(v || 0, 0, 100);
+  if (e.target.classList.contains('in-note')) state.steps[i].note = e.target.value;
+  updateStepDerived();
+  saveState();
+});
+
+stepsList.addEventListener('click', e => {
+  const b = e.target.closest('[data-del]');
+  if (!b) return;
+  state.steps.splice(parseInt(b.dataset.del, 10), 1);
+  buildSteps();
+  saveState();
+});
+
+$('btnAddStep').addEventListener('click', () => {
+  const last = state.steps[state.steps.length - 1];
+  const baseT = last && last.t != null ? last.t : 0;
+  state.steps.push({ t: baseT + 60, pct: 0, note: '' });
+  buildSteps();
+  saveState();
+  const rows = stepsList.querySelectorAll('.in-note');
+  if (rows.length) rows[rows.length - 1].focus();
+});
+
+/* ---------------- 重設 / 複製 ---------------- */
+$('btnReset').addEventListener('click', () => {
+  const m = method();
+  state.ratio = m.ratio;
+  state.steps = m.steps.map(s => ({ ...s }));
+  syncMethodUI();
+  recomputeTarget();
+  applyRatio();
+  buildSteps();
+  toast('已重設為建議值');
+});
+
+function brewCardText() {
+  const m = method();
+  const ro = roast();
+  const ratioEff = state.coffee > 0 ? state.water / state.coffee : null;
+  const lines = [
+    `☕ 沖煮卡 · ${m.name}${m.roastAdjust ? '（' + ro.name + '）' : ''}`,
+    `粉量 ${fmt(state.coffee, 1)} g｜水量 ${fmt(state.water, 0)} ml（1 : ${ratioEff ? fmt(ratioEff, 1) : '–'}）`,
+  ];
+  if (m.id === 'coldbrew') {
+    lines.push(`水溫：直接冷水 ${fmt(state.target, 0)}℃（室溫/冰鎮）`);
+  } else {
+    const mix = computeMix();
+    if (mix && !mix.err)
+      lines.push(`水溫 ${fmt(state.target, 1)}℃：熱水 ${fmt(mix.vHot, 0)} ml ＋ 冷水 ${fmt(mix.vCold, 0)} ml`);
+    else
+      lines.push(`目標水溫 ${fmt(state.target, 1)}℃`);
+  }
+  lines.push('步驟：');
+  let cum = 0;
+  state.steps.forEach(s => {
+    cum += s.pct || 0;
+    const when = s.tLabel != null ? s.tLabel : fmtTime(s.t);
+    const vol  = (s.pct || 0) > 0 ? `（${fmt(state.water * s.pct / 100, 0)} ml，累計 ${fmt(cum, 0)}%）` : '';
+    lines.push(`  ${when} ${s.note || ''}${vol ? ' ' + vol : ''}`.trim());
+  });
+  return lines.join('\n');
+}
+
+$('btnCopy').addEventListener('click', async () => {
+  const text = brewCardText();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已複製沖煮卡 📋');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('已複製沖煮卡 📋'); }
+    catch { toast('複製失敗，請手動截圖', true); }
+    ta.remove();
+  }
+});
+
+/* ---------------- 自由調合 ---------------- */
+const F_MID = 35;
+const fRows = $('fRows'), fEmpty = $('fEmpty');
+
+function fTag(temp) {
+  if (temp < F_MID)      return '<span class="tag tag-cold">冷水</span>';
+  if (temp > F_MID + 10) return '<span class="tag tag-hot">熱水</span>';
+  return '<span class="tag tag-mid">溫水</span>';
+}
+
+function fRender() {
+  fRows.innerHTML = fEntries.map((e, i) =>
+    `<tr>
+      <td>${i + 1}</td>
+      <td>${fTag(e.temp)}</td>
+      <td>${fmt(e.vol, 2)}</td>
+      <td>${fmt(e.temp, 1)}</td>
+      <td><button class="btn-del" data-fi="${i}" title="刪除此筆">✕</button></td>
+    </tr>`).join('');
+  fEmpty.style.display = fEntries.length ? 'none' : 'block';
+  const totalVol = fEntries.reduce((s, e) => s + e.vol, 0);
+  const heat = fEntries.reduce((s, e) => s + e.vol * e.temp, 0);
+  $('fTotalVol').textContent = fmt(totalVol, 2);
+  $('fTotalMl').textContent = totalVol > 0 ? `約 ${fmt(totalVol * 1000, 0)} 毫升` : '';
+  $('fFinalTemp').innerHTML = totalVol > 0
+    ? `${fmt(heat / totalVol, 1)} <span class="unit">℃</span>` : '–';
+}
+
+function fAdd() {
+  const vol = num($('fVol')), temp = num($('fTemp'));
+  if (!isFinite(vol) || vol <= 0) {
+    toast('請輸入有效的水量（需大於 0）', true);
+    $('fVol').focus();
+    return;
+  }
+  if (!isFinite(temp) || temp < 0 || temp > 100) {
+    toast('水溫請輸入 0～100 之間', true);
+    $('fTemp').focus();
+    return;
+  }
+  fEntries.push({ vol, temp });
+  $('fVol').value = '';
+  $('fTemp').value = '';
+  $('fVol').focus();
+  fRender();
+  saveState();
+}
+
+$('btnFAdd').addEventListener('click', fAdd);
+['fVol', 'fTemp'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') fAdd(); }));
+$('btnFClear').addEventListener('click', () => {
+  fEntries = [];
+  fRender();
+  saveState();
+  toast('已清空自由調合清單');
+});
+fRows.addEventListener('click', e => {
+  const b = e.target.closest('[data-fi]');
+  if (!b) return;
+  fEntries.splice(parseInt(b.dataset.fi, 10), 1);
+  fRender();
+  saveState();
+});
+$('btnFToPlan').addEventListener('click', () => {
+  const totalVol = fEntries.reduce((s, e) => s + e.vol, 0);
+  if (totalVol <= 0) { toast('請先增加至少一筆水', true); return; }
+  const T = fEntries.reduce((s, e) => s + e.vol * e.temp, 0) / totalVol;
+  state.target = clamp(+T.toFixed(1), 0, 100);
+  $('inTarget').value = state.target;
+  document.querySelector('.tab[data-tab="plan"]').click();
+  recompute();
+  saveState();
+  toast(`已帶入目標水溫 ${fmt(state.target, 1)}℃`);
+});
+
+/* ---------------- 啟動 ---------------- */
+const restored = loadState();
+if (!restored || !state.steps.length) {
+  state.steps = method().steps.map(s => ({ ...s }));
+  recomputeTarget();
+}
+selMethod.value = state.method;
+$('selRoast').value = state.roast;
+$('inTarget').value = state.target;
+$('inHotT').value   = state.hotT;
+$('inColdT').value  = state.coldT;
+
+syncMethodUI();
+syncBrewInputs();
+buildSteps();
+recompute();
+fRender();
+</script>
+</body>
+</html>
